@@ -1,3 +1,6 @@
 venv/
+.venv/
 app/
 *.wav
+__pycache__/
+.pytest_cache/

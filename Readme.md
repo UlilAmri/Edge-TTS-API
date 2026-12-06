@@ -182,6 +182,8 @@ generateIndonesianTTS();
 | `TTS_MAX_TEXT_LENGTH` | `5000` | Maximum characters per request |
 | `TTS_CLEANUP_INTERVAL` | `3600` | File cleanup interval (seconds) |
 | `PYTHONUNBUFFERED` | `1` | Python output buffering |
+| `TTS_CORS_ORIGINS` | `http://localhost:3000,http://127.0.0.1:3000` | Daftar origin frontend, dipisahkan koma |
+| `TTS_BIND_ADDRESS` | `127.0.0.1` | Alamat host untuk port Docker; gunakan `0.0.0.0` hanya bila memang ingin membuka akses jaringan |
 
 ### Docker Compose Configuration
 
@@ -232,6 +234,14 @@ python test_client.py YOUR_SERVER_IP
 # ✅ Batch TTS: 3/3 successful
 # ✅ Service Stats: All metrics available
 ```
+
+Tes otomatis tanpa server TTS eksternal:
+
+```bash
+pytest -q
+```
+
+Untuk mengakses API dari mesin lain, set `TTS_BIND_ADDRESS=0.0.0.0` dan batasi akses dengan firewall atau reverse proxy HTTPS. Atur `TTS_CORS_ORIGINS` hanya ke origin frontend tepercaya.
 
 ## 🌐 Remote Access Setup
 

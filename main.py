@@ -1,15 +1,14 @@
 from fastapi import FastAPI, HTTPException, BackgroundTasks
-from fastapi.responses import FileResponse, JSONResponse
+from fastapi.responses import FileResponse
 from fastapi.middleware.cors import CORSMiddleware
-from pydantic import BaseModel
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 import edge_tts
-import asyncio
 import os
 import uuid
 from datetime import datetime
-from typing import Optional, List
+from typing import Optional, List, Annotated
 import logging
-import aiofiles
+import re
 
 # Configure logging
 logging.basicConfig(level=logging.INFO)
@@ -24,10 +23,11 @@ app = FastAPI(
 )
 
 # CORS middleware
+cors_origins = [origin.strip() for origin in os.getenv("TTS_CORS_ORIGINS", "http://localhost:3000,http://127.0.0.1:3000").split(",") if origin.strip()]
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
-    allow_credentials=True,
+    allow_origins=cors_origins,
+    allow_credentials=False,
     allow_methods=["*"],
     allow_headers=["*"],
 )
@@ -72,24 +72,30 @@ ALL_VOICES = {**INDONESIAN_VOICES, **ENGLISH_VOICES}
 
 # Pydantic models
 class TTSRequest(BaseModel):
-    text: str
-    voice: str = "female"
-    rate: str = "+0%"  # -50% to +100%
-    pitch: str = "+0Hz"  # -50Hz to +50Hz
-    volume: str = "+0%"  # -50% to +50%
-    language: str = "indonesian"  # indonesian or english
-    output_format: str = "wav"  # wav or mp3
-
-    class Config:
-        schema_extra = {
-            "example": {
+    model_config = ConfigDict(json_schema_extra={
+        "example": {
                 "text": "Selamat datang di ARSA Technology, perusahaan AI terdepan di Indonesia",
                 "voice": "female",
                 "rate": "+10%",
                 "pitch": "+25Hz",
                 "language": "indonesian"
-            }
         }
+    })
+
+    text: str = Field(min_length=1, max_length=MAX_TEXT_LENGTH)
+    voice: str = "female"
+    rate: str = Field(default="+0%", pattern=r"^[+-]?(?:[0-9]|[1-9][0-9]|100)%$")
+    pitch: str = Field(default="+0Hz", pattern=r"^[+-]?(?:[0-9]|[1-4][0-9]|50)Hz$")
+    volume: str = Field(default="+0%", pattern=r"^[+-]?(?:[0-9]|[1-4][0-9]|50)%$")
+    language: str = "indonesian"
+    output_format: str = Field(default="wav", pattern=r"^(?i:wav|mp3)$", description="wav atau mp3")
+
+    @field_validator("text")
+    @classmethod
+    def validate_text_not_blank(cls, value: str) -> str:
+        if not value.strip():
+            raise ValueError("Text cannot be blank")
+        return value
 
 class TTSResponse(BaseModel):
     success: bool
@@ -197,15 +203,6 @@ async def generate_speech(request: TTSRequest, background_tasks: BackgroundTasks
     """Generate speech from text"""
     try:
         # Validate input
-        if not request.text.strip():
-            raise HTTPException(status_code=400, detail="Text cannot be empty")
-        
-        if len(request.text) > MAX_TEXT_LENGTH:
-            raise HTTPException(
-                status_code=400, 
-                detail=f"Text too long (max {MAX_TEXT_LENGTH} characters)"
-            )
-        
         # Get voice name
         voice_name = get_voice_name(request.voice, request.language)
         
@@ -258,14 +255,17 @@ async def generate_speech(request: TTSRequest, background_tasks: BackgroundTasks
     except HTTPException:
         raise
     except Exception as e:
-        logger.error(f"TTS generation error: {str(e)}")
-        raise HTTPException(status_code=500, detail=f"Failed to generate speech: {str(e)}")
+        logger.exception("TTS generation error")
+        raise HTTPException(status_code=502, detail="Speech generation failed") from e
 
 @app.get("/audio/{audio_id}")
 async def download_audio(audio_id: str):
     """Download generated audio file"""
     try:
-        # Find file with this audio_id in the filename
+        if not re.fullmatch(r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}", audio_id, re.IGNORECASE):
+            raise HTTPException(status_code=404, detail="Audio file not found")
+
+        # Match only a generated filename containing this exact UUID.
         for filename in os.listdir(OUTPUT_DIR):
             if audio_id in filename and filename.endswith(('.wav', '.mp3')):
                 file_path = os.path.join(OUTPUT_DIR, filename)
@@ -288,7 +288,7 @@ async def download_audio(audio_id: str):
         raise HTTPException(status_code=500, detail="Failed to download audio")
 
 @app.post("/tts/batch")
-async def generate_batch_speech(requests: List[TTSRequest], background_tasks: BackgroundTasks):
+async def generate_batch_speech(requests: Annotated[List[TTSRequest], Field(max_length=10)], background_tasks: BackgroundTasks):
     """Generate multiple speech files in batch"""
     try:
         if len(requests) > 10:
@@ -350,8 +350,8 @@ async def generate_batch_speech(requests: List[TTSRequest], background_tasks: Ba
     except HTTPException:
         raise
     except Exception as e:
-        logger.error(f"Batch TTS error: {str(e)}")
-        raise HTTPException(status_code=500, detail=f"Batch processing failed: {str(e)}")
+        logger.exception("Batch TTS error")
+        raise HTTPException(status_code=502, detail="Batch processing failed") from e
 
 @app.get("/stats")
 async def get_stats():
