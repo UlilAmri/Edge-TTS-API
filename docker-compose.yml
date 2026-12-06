@@ -10,7 +10,7 @@ services:
       - PYTHONUNBUFFERED=1
       - TTS_MAX_TEXT_LENGTH=5000
       - TTS_CLEANUP_INTERVAL=3600
-      - TTS_CORS_ORIGINS=${TTS_CORS_ORIGINS:-http://localhost:3000,http://127.0.0.1:3000}
+      - TTS_CORS_ORIGINS=${TTS_CORS_ORIGINS:-http://localhost:8000,http://127.0.0.1:8000,http://localhost:3000,http://127.0.0.1:3000}
     restart: unless-stopped
     healthcheck:
       test: ["CMD", "curl", "-f", "http://localhost:8021/health"]

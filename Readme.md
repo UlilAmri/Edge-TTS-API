@@ -182,7 +182,7 @@ generateIndonesianTTS();
 | `TTS_MAX_TEXT_LENGTH` | `5000` | Maximum characters per request |
 | `TTS_CLEANUP_INTERVAL` | `3600` | File cleanup interval (seconds) |
 | `PYTHONUNBUFFERED` | `1` | Python output buffering |
-| `TTS_CORS_ORIGINS` | `http://localhost:3000,http://127.0.0.1:3000` | Daftar origin frontend, dipisahkan koma |
+| `TTS_CORS_ORIGINS` | `http://localhost:8000,http://127.0.0.1:8000,http://localhost:3000,http://127.0.0.1:3000` | Daftar origin frontend, dipisahkan koma |
 | `TTS_BIND_ADDRESS` | `127.0.0.1` | Alamat host untuk port Docker; gunakan `0.0.0.0` hanya bila memang ingin membuka akses jaringan |
 
 ### Docker Compose Configuration

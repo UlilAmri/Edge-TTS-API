@@ -15,6 +15,19 @@ def test_health_and_voice_listing(client):
     assert len(client.get("/voices").json()) == 4
 
 
+def test_cors_preflight_from_local_widget(client):
+    response = client.options(
+        "/tts",
+        headers={
+            "Origin": "http://localhost:8000",
+            "Access-Control-Request-Method": "POST",
+            "Access-Control-Request-Headers": "content-type",
+        },
+    )
+    assert response.status_code == 200
+    assert response.headers["access-control-allow-origin"] == "http://localhost:8000"
+
+
 @pytest.mark.parametrize("payload", [
     {"text": "   "},
     {"text": "x" * (main.MAX_TEXT_LENGTH + 1)},
